@@ -515,6 +515,16 @@ export function App() {
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>CSV</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                aria-label="Export list to PDF"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-800 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-900 shadow-sm transition hover:bg-emerald-50"
+              >
+                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>PDF</span>
+              </button>
             </div>
           </div>
         )}

@@ -26,7 +26,7 @@ export function DonorList({ items, caption, emptyMessage, accent = 'emerald' }: 
   return (
     <>
       {/* Mobile-first purpose-built cards (< 640px) */}
-      <ul aria-label={caption} className="space-y-2.5 sm:hidden">
+      <ul aria-label={caption} className="space-y-2.5 sm:hidden print:hidden">
         {items.map((item, idx) => {
           const isMajor = item.amount >= 10000;
           const isTop3 = idx < 3 && item.amount >= 10000;
@@ -78,12 +78,12 @@ export function DonorList({ items, caption, emptyMessage, accent = 'emerald' }: 
         })}
       </ul>
 
-      {/* Desktop/Tablet clean table (>= 640px) */}
+      {/* Desktop/Tablet & Print clean table (>= 640px or printing) */}
       <div
         tabIndex={0}
         role="region"
         aria-label={caption}
-        className="hidden sm:block overflow-auto rounded-2xl border border-stone-200 bg-white shadow-sm"
+        className="hidden sm:block print:block overflow-auto print:overflow-visible rounded-2xl border border-stone-200 bg-white shadow-sm print:shadow-none print:rounded-none"
       >
         <table className="w-full border-separate border-spacing-0 text-left text-sm">
           <caption className="sr-only">{caption}</caption>
