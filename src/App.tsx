@@ -1,0 +1,1009 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowLeftRight,
+  ArrowUpDown,
+  Award,
+  Calendar,
+  Download,
+  FileText,
+  Gift,
+  IndianRupee,
+  MapPin,
+  Phone,
+  Printer,
+  Receipt,
+  Search,
+  Sparkles,
+  TrendingDown,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import {
+  BILL_DONATIONS_2026,
+  DIGNITARIES,
+  EVENT_INFO,
+  EXPENSES_LIST,
+  IN_KIND_DONATIONS,
+  PAMPHLET_CASH_DONORS,
+  PAMPHLET_SUMMARY,
+  SAREE_DONATIONS,
+} from './data/donationsData';
+import { KpiCard } from './components/KpiCard';
+import { downloadCSV, formatINR } from './utils/format';
+
+type YearView = '2026' | '2025' | 'compare';
+type SubTab2026 = 'bills' | 'event';
+type SubTab2025 = 'donors' | 'expenses';
+type SortField = 'amount-desc' | 'amount-asc' | 'bill-desc' | 'bill-asc' | 'name';
+
+export function App() {
+  const [selectedYear, setSelectedYear] = useState<YearView>('2026');
+  const [tab2026, setTab2026] = useState<SubTab2026>('bills');
+  const [tab2025, setTab2025] = useState<SubTab2025>('donors');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<SortField>('amount-desc');
+  const [tierFilter, setTierFilter] = useState<'all' | 'major' | 'standard' | 'supporter'>('all');
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const billTotal2026 = useMemo(
+    () => BILL_DONATIONS_2026.reduce((sum, item) => sum + item.amount, 0),
+    []
+  );
+
+  const belowThousand2026Sum = useMemo(
+    () => BILL_DONATIONS_2026.filter((b) => b.amount < 1000).reduce((sum, b) => sum + b.amount, 0),
+    []
+  );
+
+  const filteredBills2026 = useMemo(() => {
+    let list = BILL_DONATIONS_2026.filter((b) => {
+      const matchesTier =
+        tierFilter === 'all' ||
+        (tierFilter === 'major' && b.amount >= 10000) ||
+        (tierFilter === 'standard' && b.amount >= 1000 && b.amount < 10000) ||
+        (tierFilter === 'supporter' && b.amount < 1000);
+      const matchesSearch =
+        b.name.toLowerCase().includes(normalizedQuery) ||
+        String(b.billNo).includes(normalizedQuery) ||
+        String(b.amount).includes(normalizedQuery);
+      return matchesTier && matchesSearch;
+    });
+    if (sortBy === 'amount-desc') list = [...list].sort((a, b) => b.amount - a.amount || b.billNo - a.billNo);
+    else if (sortBy === 'amount-asc') list = [...list].sort((a, b) => a.amount - b.amount || a.billNo - b.billNo);
+    else if (sortBy === 'bill-desc') list = [...list].sort((a, b) => b.billNo - a.billNo);
+    else if (sortBy === 'bill-asc') list = [...list].sort((a, b) => a.billNo - b.billNo);
+    else if (sortBy === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'te'));
+    return list;
+  }, [normalizedQuery, sortBy, tierFilter]);
+
+  const filteredBillsSum2026 = useMemo(
+    () => filteredBills2026.reduce((s, b) => s + b.amount, 0),
+    [filteredBills2026]
+  );
+
+  const filteredDonors2025 = useMemo(() => {
+    let list = PAMPHLET_CASH_DONORS.filter((d) => {
+      const matchesTier = tierFilter === 'all' || d.tier === tierFilter;
+      const matchesSearch =
+        d.name.toLowerCase().includes(normalizedQuery) ||
+        String(d.amount).includes(normalizedQuery);
+      return matchesTier && matchesSearch;
+    });
+    if (sortBy === 'amount-desc') list = [...list].sort((a, b) => b.amount - a.amount);
+    else if (sortBy === 'amount-asc') list = [...list].sort((a, b) => a.amount - b.amount);
+    else if (sortBy === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'te'));
+    return list;
+  }, [normalizedQuery, sortBy, tierFilter]);
+
+  const filteredDonorsSum2025 = useMemo(
+    () => filteredDonors2025.reduce((s, d) => s + d.amount, 0),
+    [filteredDonors2025]
+  );
+
+  const filteredExpenses2025 = useMemo(() => {
+    let list = EXPENSES_LIST.filter(
+      (e) =>
+        e.category.toLowerCase().includes(normalizedQuery) ||
+        e.categoryEn.toLowerCase().includes(normalizedQuery) ||
+        String(e.amount).includes(normalizedQuery)
+    );
+    if (sortBy === 'amount-asc') list = [...list].sort((a, b) => a.amount - b.amount);
+    else if (sortBy === 'amount-desc') list = [...list].sort((a, b) => b.amount - a.amount);
+    else if (sortBy === 'name') list = [...list].sort((a, b) => a.category.localeCompare(b.category, 'te'));
+    return list;
+  }, [normalizedQuery, sortBy]);
+
+  const filteredExpensesSum2025 = useMemo(
+    () => filteredExpenses2025.reduce((s, e) => s + e.amount, 0),
+    [filteredExpenses2025]
+  );
+
+  // Combined search results for Compare view
+  const combinedMatches = useMemo(() => {
+    if (!normalizedQuery) return { bills2026: [], donors2025: [] };
+    return {
+      bills2026: BILL_DONATIONS_2026.filter(
+        (b) => b.name.toLowerCase().includes(normalizedQuery) || String(b.billNo).includes(normalizedQuery)
+      ),
+      donors2025: PAMPHLET_CASH_DONORS.filter((d) =>
+        d.name.toLowerCase().includes(normalizedQuery)
+      ),
+    };
+  }, [normalizedQuery]);
+
+  const handleYearChange = (year: YearView) => {
+    setSelectedYear(year);
+    setSearchQuery('');
+    setSortBy('amount-desc');
+    setTierFilter('all');
+  };
+
+  const handleExportCSV = () => {
+    if (selectedYear === '2026' && tab2026 === 'bills') {
+      downloadCSV(
+        'kaapu-aikya-vedika-2026-chandalu.csv',
+        ['Bill No', 'Donor Name', 'Amount (INR)'],
+        filteredBills2026.map((b) => [b.billNo, b.name, b.amount])
+      );
+    } else if (selectedYear === '2025' && tab2025 === 'donors') {
+      downloadCSV(
+        'kaapu-aikya-vedika-2025-chandalu.csv',
+        ['S.No', 'Donor Name', 'Tier', 'Amount (INR)'],
+        filteredDonors2025.map((d, i) => [i + 1, d.name, d.tier, d.amount])
+      );
+    } else if (selectedYear === '2025' && tab2025 === 'expenses') {
+      downloadCSV(
+        'kaapu-aikya-vedika-2025-kharchulu.csv',
+        ['S.No', 'Category (Telugu)', 'Category (English)', 'Amount (INR)'],
+        filteredExpenses2025.map((e, i) => [i + 1, e.category, e.categoryEn, e.amount])
+      );
+    }
+  };
+
+  const showToolbar =
+    (selectedYear === '2026' && tab2026 === 'bills') ||
+    selectedYear === '2025';
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-[#faf7f2] text-stone-900">
+      {/* Top Heritage Banner */}
+      <header className="sticky top-0 z-30 border-b border-emerald-900/15 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-800 text-white shadow-md">
+        <div
+          className="mx-auto max-w-6xl px-4 py-3 sm:px-6"
+          style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))' }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-300/30">
+                  Reg. No. {EVENT_INFO.regNo}
+                </span>
+                <span className="text-xs font-medium text-emerald-200">
+                  {EVENT_INFO.constituencyTe} • Pithapuram
+                </span>
+              </div>
+              <h1 className="mt-1 text-lg font-extrabold tracking-tight text-white sm:text-2xl">
+                {EVENT_INFO.organizationTe}{' '}
+                <span className="font-semibold text-emerald-200/90 text-sm sm:text-base">
+                  ({EVENT_INFO.organizationEn})
+                </span>
+              </h1>
+            </div>
+
+            <div className="no-print flex items-center gap-2">
+              <a
+                href={`tel:${EVENT_INFO.contactPhone}`}
+                className="touch-target inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+              >
+                <Phone className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                <span>{EVENT_INFO.contactPhone}</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                aria-label="Print report"
+                className="touch-target hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+              >
+                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Print</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-6 sm:py-6">
+        {/* Year Switcher (2026 | 2025 | Compare) */}
+        <section aria-label="Select Year" className="no-print mb-4">
+          <div className="inline-flex w-full sm:w-auto rounded-2xl border border-stone-200 bg-white p-1 shadow-sm">
+            {(
+              [
+                { id: '2026', label: '2026', sub: 'Current Year Bills' },
+                { id: '2025', label: '2025', sub: 'Chandalu & Kharchulu' },
+                { id: 'compare', label: '2025 vs 2026', sub: 'Compare Both' },
+              ] as const
+            ).map((yr) => {
+              const active = selectedYear === yr.id;
+              return (
+                <button
+                  key={yr.id}
+                  type="button"
+                  onClick={() => handleYearChange(yr.id)}
+                  aria-pressed={active}
+                  className={`flex-1 sm:flex-initial rounded-xl px-4 py-2 text-center transition-all ${
+                    active
+                      ? 'bg-emerald-900 text-white shadow-sm'
+                      : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                  }`}
+                >
+                  <span className="block text-sm font-extrabold leading-tight">{yr.label}</span>
+                  <span
+                    className={`block text-[10px] font-medium ${
+                      active ? 'text-emerald-200' : 'text-stone-500'
+                    }`}
+                  >
+                    {yr.sub}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* YEAR-SPECIFIC KPI SUMMARY */}
+        {selectedYear === '2026' && (
+          <section aria-label="2026 Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+            <KpiCard
+              labelTe="2026 చందాల మొత్తం"
+              labelEn="2026 Chandalu (Bills 1751–1849)"
+              value={formatINR(billTotal2026)}
+              subtext={`${BILL_DONATIONS_2026.length} Bills recorded`}
+              icon={<Receipt className="h-4 w-4" aria-hidden="true" />}
+              tone="emerald"
+            />
+            <KpiCard
+              labelTe="2025 మిగులు నిల్వ"
+              labelEn="2025 Surplus Carried"
+              value={formatINR(PAMPHLET_SUMMARY.balance)}
+              subtext="From 2025 Chandala Nivedika"
+              icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
+              tone="amber"
+            />
+            <KpiCard
+              labelTe="2026 కార్యక్రమం తేది"
+              labelEn="12th Vana Samaradhana"
+              value="06-12-2026"
+              subtext="Sunday • 11:00 AM, Pithapuram"
+              icon={<Calendar className="h-4 w-4" aria-hidden="true" />}
+              tone="slate"
+            />
+          </section>
+        )}
+
+        {selectedYear === '2025' && (
+          <section aria-label="2025 Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
+            <KpiCard
+              labelTe="2025 చందాల నివేదిక"
+              labelEn="2025 Chandalu (Cash)"
+              value={formatINR(PAMPHLET_SUMMARY.totalIncome)}
+              subtext={`${PAMPHLET_CASH_DONORS.length} Cash donors + In-Kind`}
+              icon={<IndianRupee className="h-4 w-4" aria-hidden="true" />}
+              tone="emerald"
+            />
+            <KpiCard
+              labelTe="2025 మొత్తం ఖర్చులు"
+              labelEn="2025 Kharchulu (Expenses)"
+              value={formatINR(PAMPHLET_SUMMARY.totalExpense)}
+              subtext={`${EXPENSES_LIST.length} Expense heads`}
+              icon={<TrendingDown className="h-4 w-4" aria-hidden="true" />}
+              tone="rose"
+            />
+            <KpiCard
+              labelTe="2025 మిగులు నిల్వ"
+              labelEn="2025 Net Balance"
+              value={formatINR(PAMPHLET_SUMMARY.balance)}
+              subtext="2025 Income − Expenses"
+              icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
+              tone="amber"
+            />
+          </section>
+        )}
+
+        {/* SUB-TABS FOR 2026 */}
+        {selectedYear === '2026' && (
+          <div className="no-print mt-5 border-b border-stone-200 bg-white/80 backdrop-blur rounded-t-2xl px-2 pt-1">
+            <div role="tablist" aria-label="2026 Sections" className="tablist-scroll gap-1">
+              <button
+                type="button"
+                role="tab"
+                id="tab-2026-bills"
+                aria-selected={tab2026 === 'bills'}
+                onClick={() => {
+                  setTab2026('bills');
+                  setSearchQuery('');
+                  setSortBy('amount-desc');
+                }}
+                className={`flex items-center gap-2 whitespace-nowrap px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
+                  tab2026 === 'bills' ? 'text-emerald-900' : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <span>
+                  <span className="block leading-tight">2026 చందాల నివేదిక</span>
+                  <span className="block text-[11px] font-medium text-stone-500">2026 Bills Ledger</span>
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    tab2026 === 'bills' ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-100 text-stone-600'
+                  }`}
+                >
+                  {BILL_DONATIONS_2026.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="tab-2026-event"
+                aria-selected={tab2026 === 'event'}
+                onClick={() => setTab2026('event')}
+                className={`flex items-center gap-2 whitespace-nowrap px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
+                  tab2026 === 'event' ? 'text-emerald-900' : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <span>
+                  <span className="block leading-tight">2026 కార్యక్రమం & అతిథులు</span>
+                  <span className="block text-[11px] font-medium text-stone-500">Event & Guests (06 Dec)</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-TABS FOR 2025 */}
+        {selectedYear === '2025' && (
+          <div className="no-print mt-5 border-b border-stone-200 bg-white/80 backdrop-blur rounded-t-2xl px-2 pt-1">
+            <div role="tablist" aria-label="2025 Sections" className="tablist-scroll gap-1">
+              <button
+                type="button"
+                role="tab"
+                id="tab-2025-donors"
+                aria-selected={tab2025 === 'donors'}
+                onClick={() => {
+                  setTab2025('donors');
+                  setSearchQuery('');
+                  setSortBy('amount-desc');
+                }}
+                className={`flex items-center gap-2 whitespace-nowrap px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
+                  tab2025 === 'donors' ? 'text-emerald-900' : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <span>
+                  <span className="block leading-tight">2025 చందాల నివేదిక</span>
+                  <span className="block text-[11px] font-medium text-stone-500">Cash, In-Kind & Sarees</span>
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    tab2025 === 'donors' ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-100 text-stone-600'
+                  }`}
+                >
+                  {PAMPHLET_CASH_DONORS.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="tab-2025-expenses"
+                aria-selected={tab2025 === 'expenses'}
+                onClick={() => {
+                  setTab2025('expenses');
+                  setSearchQuery('');
+                  setSortBy('amount-desc');
+                }}
+                className={`flex items-center gap-2 whitespace-nowrap px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
+                  tab2025 === 'expenses' ? 'text-emerald-900' : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <span>
+                  <span className="block leading-tight">2025 ఖర్చులు</span>
+                  <span className="block text-[11px] font-medium text-stone-500">2025 Expenses</span>
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    tab2025 === 'expenses' ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-100 text-stone-600'
+                  }`}
+                >
+                  {EXPENSES_LIST.length}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Search & Filter Toolbar */}
+        {showToolbar && (
+          <div className="no-print flex flex-col gap-2.5 border-x border-b border-stone-200 bg-white px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={
+                  selectedYear === '2026'
+                    ? 'పేరు, బిల్ నెం. లేదా మొత్తం వెతకండి (Search 2026 bill, name, amount)...'
+                    : tab2025 === 'donors'
+                      ? 'దాత పేరు లేదా మొత్తం వెతకండి (Search 2025 donor or amount)...'
+                      : 'ఖర్చు వివరం వెతకండి (Search 2025 expense item)...'
+                }
+                aria-label="Search records"
+                className="w-full rounded-xl border border-stone-300 bg-stone-50 py-2 pl-9 pr-9 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-stone-400 hover:text-stone-700"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {((selectedYear === '2026' && tab2026 === 'bills') ||
+                (selectedYear === '2025' && tab2025 === 'donors')) && (
+                <select
+                  aria-label="Filter by donor tier"
+                  value={tierFilter}
+                  onChange={(e) => setTierFilter(e.target.value as typeof tierFilter)}
+                  className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 focus:border-emerald-700 focus:outline-none"
+                >
+                  <option value="all">
+                    All Donors (
+                    {selectedYear === '2026'
+                      ? BILL_DONATIONS_2026.length
+                      : PAMPHLET_CASH_DONORS.length}
+                    )
+                  </option>
+                  <option value="major">₹10,000+ Major Donors</option>
+                  <option value="standard">₹1,000 – ₹9,999</option>
+                  <option value="supporter">
+                    Below ₹1,000 (
+                    {formatINR(
+                      selectedYear === '2026'
+                        ? belowThousand2026Sum
+                        : PAMPHLET_SUMMARY.belowThousandTotal
+                    )}
+                    )
+                  </option>
+                </select>
+              )}
+
+              <div className="inline-flex items-center gap-1 rounded-xl border border-stone-300 bg-white px-2.5 py-1">
+                <ArrowUpDown className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
+                <select
+                  aria-label="Sort records"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortField)}
+                  className="bg-transparent py-1 text-xs font-semibold text-stone-700 focus:outline-none"
+                >
+                  <option value="amount-desc">Amount: High → Low</option>
+                  <option value="amount-asc">Amount: Low → High</option>
+                  {selectedYear === '2026' && (
+                    <>
+                      <option value="bill-desc">Bill No: High → Low</option>
+                      <option value="bill-asc">Bill No: Low → High</option>
+                    </>
+                  )}
+                  <option value="name">Name (A–Z / అ–హ)</option>
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-900"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>CSV</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 2026 -> BILLS LEDGER (same pattern as 2025 Chandala Nivedika) */}
+        {selectedYear === '2026' && tab2026 === 'bills' && (
+          <section role="tabpanel" aria-labelledby="tab-2026-bills" className="mt-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
+              <div>
+                <h2 className="text-base font-bold text-emerald-950">
+                  2026 కార్తిక వన సమారాధన — చందాల నివేదిక (బిల్ నెం. 1751 – 1849)
+                </h2>
+                <p className="text-xs text-emerald-800">
+                  Showing {filteredBills2026.length} of {BILL_DONATIONS_2026.length} donors • Filtered Sum:{' '}
+                  <strong>{formatINR(filteredBillsSum2026)}</strong> (2026 Cash Total:{' '}
+                  <strong>{formatINR(billTotal2026)}</strong>)
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-900 border border-emerald-300">
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                Below ₹1,000 Subtotal: {formatINR(belowThousand2026Sum)}
+              </span>
+            </div>
+
+            <div
+              tabIndex={0}
+              role="region"
+              aria-labelledby="bills-table-caption"
+              className="table-wrapper rounded-2xl border border-stone-200 bg-white shadow-sm"
+            >
+              <table className="responsive-table text-left text-sm">
+                <caption id="bills-table-caption" className="sr-only">
+                  2026 Donations List from Bill 1751 to 1849
+                </caption>
+                <thead className="bg-stone-100 text-xs font-bold uppercase tracking-wider text-stone-600">
+                  <tr>
+                    <th scope="col" className="border-b border-stone-200 px-4 py-3 w-20">
+                      #
+                    </th>
+                    <th scope="col" className="border-b border-stone-200 px-4 py-3">
+                      దాత పేరు (Donor Name)
+                    </th>
+                    <th scope="col" className="border-b border-stone-200 px-4 py-3 text-right w-36">
+                      చందా (Amount)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {filteredBills2026.map((bill, idx) => (
+                    <tr key={bill.billNo} className="hover:bg-emerald-50/40 transition-colors">
+                      <th scope="row" className="px-4 py-3 text-xs font-semibold text-stone-500">
+                        {idx + 1}
+                      </th>
+                      <td data-label="Donor" className="px-4 py-3 font-medium text-stone-900">
+                        <span>{bill.name}</span>
+                        <span className="ml-2 inline-flex items-center rounded-md bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-stone-600">
+                          Bill #{bill.billNo}
+                        </span>
+                        {bill.amount >= 10000 && (
+                          <span className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                            Major Donor
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        data-label="Amount"
+                        className="px-4 py-3 text-right font-bold tabular-nums text-emerald-900"
+                      >
+                        {formatINR(bill.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredBills2026.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="px-4 py-10 text-center text-sm text-stone-500">
+                        No matching 2026 donors found for "{searchQuery}".
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* 2026 -> EVENT & GUESTS */}
+        {selectedYear === '2026' && tab2026 === 'event' && (
+          <section role="tabpanel" aria-labelledby="tab-2026-event" className="mt-4 space-y-5">
+            <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 p-5 text-white shadow-md sm:p-6">
+              <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-bold text-amber-200 ring-1 ring-amber-300/30">
+                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{EVENT_INFO.dateTe} • {EVENT_INFO.dateEn}</span>
+              </div>
+              <h2 className="mt-3 text-xl font-extrabold sm:text-2xl">{EVENT_INFO.eventTitleTe}</h2>
+              <p className="text-sm font-medium text-emerald-100">{EVENT_INFO.eventTitleEn}</p>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl bg-white/10 p-3.5 ring-1 ring-white/15">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-amber-300">
+                    <MapPin className="h-4 w-4" aria-hidden="true" />
+                    <span>వేదిక (Venue)</span>
+                  </div>
+                  <p className="mt-1.5 text-sm font-semibold text-white">{EVENT_INFO.venueTe}</p>
+                  <p className="mt-1 text-xs text-emerald-100/90">{EVENT_INFO.venueEn}</p>
+                </div>
+                <div className="rounded-xl bg-white/10 p-3.5 ring-1 ring-white/15">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-amber-300">
+                    <Users className="h-4 w-4" aria-hidden="true" />
+                    <span>ఆహ్వానించువారు (Host & Contact)</span>
+                  </div>
+                  <p className="mt-1.5 text-sm font-semibold text-white">{EVENT_INFO.presidentTe}</p>
+                  <p className="text-xs text-emerald-100/90">{EVENT_INFO.associationFullTe}</p>
+                  <p className="mt-2 text-xs font-semibold text-amber-200">{EVENT_INFO.timeTe}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Award className="h-5 w-5 text-amber-600" aria-hidden="true" />
+                <h3 className="text-base font-bold text-stone-900">
+                  విశిష్ట అతిథులు & ప్రజా ప్రతినిధులు (Chief Guest & Dignitaries)
+                </h3>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {DIGNITARIES.map((person, index) => (
+                  <div
+                    key={index}
+                    className={`rounded-2xl border p-4 shadow-sm ${
+                      person.isChiefGuest
+                        ? 'border-amber-300 bg-gradient-to-br from-amber-50 to-white sm:col-span-2 lg:col-span-3'
+                        : 'border-stone-200 bg-white'
+                    }`}
+                  >
+                    {person.isChiefGuest && (
+                      <span className="mb-2 inline-flex items-center rounded-full bg-amber-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                        విశిష్ట అతిథి • Chief Guest
+                      </span>
+                    )}
+                    <p className="text-base font-extrabold text-stone-900">{person.name}</p>
+                    <p className="mt-1 text-xs font-medium text-emerald-900">{person.role}</p>
+                    <p className="mt-0.5 text-xs text-stone-500">{person.roleEn}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 2025 -> CHANDALA NIVEDIKA */}
+        {selectedYear === '2025' && tab2025 === 'donors' && (
+          <section role="tabpanel" aria-labelledby="tab-2025-donors" className="mt-4 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+              <div>
+                <h2 className="text-base font-bold text-amber-950">
+                  2025 కార్తిక వన సమారాధన — చందాల నివేదిక (నగదు దాతలు)
+                </h2>
+                <p className="text-xs text-amber-900">
+                  Showing {filteredDonors2025.length} donors • Filtered Sum:{' '}
+                  <strong>{formatINR(filteredDonorsSum2025)}</strong> (2025 Cash Total:{' '}
+                  <strong>{formatINR(PAMPHLET_SUMMARY.totalIncome)}</strong>)
+                </p>
+              </div>
+              <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-900 border border-amber-300">
+                Below ₹1,000 Subtotal: {formatINR(PAMPHLET_SUMMARY.belowThousandTotal)}
+              </span>
+            </div>
+
+            <div
+              tabIndex={0}
+              role="region"
+              aria-labelledby="pamphlet-table-caption"
+              className="table-wrapper rounded-2xl border border-stone-200 bg-white shadow-sm"
+            >
+              <table className="responsive-table text-left text-sm">
+                <caption id="pamphlet-table-caption" className="sr-only">
+                  2025 Cash Donors List
+                </caption>
+                <thead className="bg-stone-100 text-xs font-bold uppercase tracking-wider text-stone-600">
+                  <tr>
+                    <th scope="col" className="border-b border-stone-200 px-4 py-3 w-20">
+                      #
+                    </th>
+                    <th scope="col" className="border-b border-stone-200 px-4 py-3">
+                      దాత పేరు (Donor Name)
+                    </th>
+                    <th scope="col" className="border-b border-stone-200 px-4 py-3 text-right w-36">
+                      చందా (Amount)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {filteredDonors2025.map((donor, idx) => (
+                    <tr key={donor.id} className="hover:bg-amber-50/40 transition-colors">
+                      <th scope="row" className="px-4 py-3 text-xs font-semibold text-stone-500">
+                        {idx + 1}
+                      </th>
+                      <td data-label="Donor" className="px-4 py-3 font-medium text-stone-900">
+                        <span>{donor.name}</span>
+                        {donor.tier === 'major' && (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                            Major Donor
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        data-label="Amount"
+                        className="px-4 py-3 text-right font-bold tabular-nums text-emerald-900"
+                      >
+                        {formatINR(donor.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredDonors2025.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="px-4 py-10 text-center text-sm text-stone-500">
+                        No matching 2025 donors found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-stone-100 pb-3">
+                  <Gift className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+                  <div>
+                    <h3 className="text-sm font-bold text-stone-900">2025 వస్తురూపేణా ఇచ్చిన దాతలు</h3>
+                    <p className="text-xs text-stone-500">In-Kind & Material Contributions</p>
+                  </div>
+                </div>
+                <ul className="mt-3 divide-y divide-stone-100 text-sm">
+                  {IN_KIND_DONATIONS.map((item) => (
+                    <li key={item.id} className="flex items-start justify-between gap-3 py-2.5">
+                      <span className="font-semibold text-stone-900">{item.donor}</span>
+                      <span className="text-right text-xs font-medium text-emerald-800">
+                        <span className="block font-bold">{item.item}</span>
+                        <span className="text-stone-500">{item.itemEn}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-2 border-b border-stone-100 pb-3">
+                  <Sparkles className="h-5 w-5 text-amber-600" aria-hidden="true" />
+                  <div>
+                    <h3 className="text-sm font-bold text-stone-900">2025 చీరల దాతలు</h3>
+                    <p className="text-xs text-stone-500">Saree & Gift Donors ({SAREE_DONATIONS.length})</p>
+                  </div>
+                </div>
+                <ul className="mt-3 divide-y divide-stone-100 text-sm">
+                  {SAREE_DONATIONS.map((s) => (
+                    <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+                      <span className="font-medium text-stone-900">
+                        {s.id}. {s.donor}
+                      </span>
+                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900 border border-amber-200">
+                        {s.item}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 2025 -> EXPENSES */}
+        {selectedYear === '2025' && tab2025 === 'expenses' && (
+          <section role="tabpanel" aria-labelledby="tab-2025-expenses" className="mt-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50/70 px-4 py-3">
+              <div>
+                <h2 className="text-base font-bold text-rose-950">
+                  2025 కార్తిక వన సమారాధన — ఖర్చుల వివరాలు
+                </h2>
+                <p className="text-xs text-rose-900">
+                  Showing {filteredExpenses2025.length} of {EXPENSES_LIST.length} items • Filtered Total:{' '}
+                  <strong>{formatINR(filteredExpensesSum2025)}</strong> (2025 Grand Total:{' '}
+                  <strong>{formatINR(PAMPHLET_SUMMARY.totalExpense)}</strong>)
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredExpenses2025.map((exp) => {
+                const pct = Math.round((exp.amount / PAMPHLET_SUMMARY.totalExpense) * 1000) / 10;
+                return (
+                  <div
+                    key={exp.id}
+                    className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-stone-900">{exp.category}</p>
+                        <p className="text-xs text-stone-500">{exp.categoryEn}</p>
+                      </div>
+                      <span className="shrink-0 text-sm font-extrabold tabular-nums text-rose-800">
+                        {formatINR(exp.amount)}
+                      </span>
+                    </div>
+                    <div className="mt-3">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-700 to-amber-500"
+                          style={{ width: `${Math.min(100, Math.max(3, pct * 3))}%` }}
+                        />
+                      </div>
+                      <p className="mt-1 text-right text-[11px] font-medium text-stone-500">
+                        {pct}% of 2025 expenses
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* COMPARE 2025 vs 2026 */}
+        {selectedYear === 'compare' && (
+          <section aria-label="2025 vs 2026 Comparison" className="space-y-5">
+            <div className="grid gap-4 md:grid-cols-2">
+              {/* 2025 Card */}
+              <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900">
+                    2025 Year (Completed)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleYearChange('2025')}
+                    className="text-xs font-bold text-emerald-800 underline"
+                  >
+                    View 2025 Details →
+                  </button>
+                </div>
+                <dl className="mt-4 space-y-3 text-sm">
+                  <div className="flex justify-between border-b border-stone-100 pb-2">
+                    <dt className="text-stone-600">చందాలు (Cash Chandalu)</dt>
+                    <dd className="font-extrabold text-emerald-900">{formatINR(PAMPHLET_SUMMARY.totalIncome)}</dd>
+                  </div>
+                  <div className="flex justify-between border-b border-stone-100 pb-2">
+                    <dt className="text-stone-600">ఖర్చులు (Expenses)</dt>
+                    <dd className="font-extrabold text-rose-800">{formatINR(PAMPHLET_SUMMARY.totalExpense)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="font-semibold text-stone-800">మిగులు (Surplus Balance)</dt>
+                    <dd className="font-extrabold text-amber-800">{formatINR(PAMPHLET_SUMMARY.balance)}</dd>
+                  </div>
+                </dl>
+              </div>
+
+              {/* 2026 Card */}
+              <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-900">
+                    2026 Year (Current)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleYearChange('2026')}
+                    className="text-xs font-bold text-emerald-800 underline"
+                  >
+                    View 2026 Bills →
+                  </button>
+                </div>
+                <dl className="mt-4 space-y-3 text-sm">
+                  <div className="flex justify-between border-b border-stone-100 pb-2">
+                    <dt className="text-stone-600">చందాలు (Bills 1751–1849)</dt>
+                    <dd className="font-extrabold text-emerald-900">{formatINR(billTotal2026)}</dd>
+                  </div>
+                  <div className="flex justify-between border-b border-stone-100 pb-2">
+                    <dt className="text-stone-600">2-Year Combined Chandalu</dt>
+                    <dd className="font-extrabold text-stone-900">
+                      {formatINR(PAMPHLET_SUMMARY.totalIncome + billTotal2026)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="font-semibold text-stone-800">ఖర్చులు (2026 Expenses)</dt>
+                    <dd className="text-xs font-semibold text-stone-500">To be updated after 06-12-2026</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+
+            {/* Unified Cross-Year Donor Search */}
+            <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
+              <div className="flex items-center gap-2">
+                <ArrowLeftRight className="h-5 w-5 text-emerald-800" aria-hidden="true" />
+                <div>
+                  <h2 className="text-base font-bold text-stone-900">
+                    Cross-Year Donor Lookup (2025 & 2026)
+                  </h2>
+                  <p className="text-xs text-stone-500">
+                    Search any donor name to check their contribution across both 2025 and 2026
+                  </p>
+                </div>
+              </div>
+
+              <div className="relative mt-3">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="పేరు టైప్ చేయండి (Type a donor name to compare 2025 vs 2026)..."
+                  aria-label="Cross-year donor search"
+                  className="w-full rounded-xl border border-stone-300 bg-stone-50 py-2.5 pl-9 pr-9 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-stone-400 hover:text-stone-700"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {normalizedQuery && (
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3.5">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-amber-900">
+                      2025 Chandalu Matches ({combinedMatches.donors2025.length})
+                    </h3>
+                    <ul className="mt-2 divide-y divide-amber-200/60 text-sm">
+                      {combinedMatches.donors2025.map((d) => (
+                        <li key={d.id} className="flex justify-between gap-2 py-2">
+                          <span className="font-medium text-stone-900">{d.name}</span>
+                          <span className="font-bold text-amber-900">{formatINR(d.amount)}</span>
+                        </li>
+                      ))}
+                      {combinedMatches.donors2025.length === 0 && (
+                        <li className="py-2 text-xs text-stone-500">No matches in 2025</li>
+                      )}
+                    </ul>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5">
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+                      2026 Bills Matches ({combinedMatches.bills2026.length})
+                    </h3>
+                    <ul className="mt-2 divide-y divide-emerald-200/60 text-sm">
+                      {combinedMatches.bills2026.map((b) => (
+                        <li key={b.billNo} className="flex justify-between gap-2 py-2">
+                          <span className="font-medium text-stone-900">
+                            <span className="mr-1.5 font-mono text-xs text-emerald-800">#{b.billNo}</span>
+                            {b.name}
+                          </span>
+                          <span className="font-bold text-emerald-900">{formatINR(b.amount)}</span>
+                        </li>
+                      ))}
+                      {combinedMatches.bills2026.length === 0 && (
+                        <li className="py-2 text-xs text-stone-500">No matches in 2026</li>
+                      )}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+      </main>
+
+      <footer
+        className="border-t border-stone-200 bg-white px-4 py-4 text-center text-xs text-stone-500"
+        style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))' }}
+      >
+        <p className="font-semibold text-stone-700">
+          {EVENT_INFO.associationFullTe} • {EVENT_INFO.subgroupsTe}
+        </p>
+        <p className="mt-1">
+          సంప్రదించవలసిన ఫోన్ నెం:{' '}
+          <a href={`tel:${EVENT_INFO.contactPhone}`} className="font-bold text-emerald-800 underline">
+            {EVENT_INFO.contactPhone}
+          </a>
+        </p>
+      </footer>
+    </div>
+  );
+}
+
+export default App;
