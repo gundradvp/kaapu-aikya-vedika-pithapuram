@@ -29,6 +29,7 @@ import {
   PAMPHLET_SUMMARY,
   SAREE_DONATIONS,
 } from './data/donationsData';
+import { DonorList } from './components/DonorList';
 import { KpiCard } from './components/KpiCard';
 import { downloadCSV, formatINR } from './utils/format';
 
@@ -538,64 +539,17 @@ export function App() {
               </span>
             </div>
 
-            <div
-              tabIndex={0}
-              role="region"
-              aria-labelledby="bills-table-caption"
-              className="table-wrapper rounded-2xl border border-stone-200 bg-white shadow-sm"
-            >
-              <table className="responsive-table text-left text-sm">
-                <caption id="bills-table-caption" className="sr-only">
-                  2026 Donations List from Bill 1751 to 1849
-                </caption>
-                <thead className="bg-stone-100 text-xs font-bold uppercase tracking-wider text-stone-600">
-                  <tr>
-                    <th scope="col" className="border-b border-stone-200 px-4 py-3 w-20">
-                      #
-                    </th>
-                    <th scope="col" className="border-b border-stone-200 px-4 py-3">
-                      దాత పేరు (Donor Name)
-                    </th>
-                    <th scope="col" className="border-b border-stone-200 px-4 py-3 text-right w-36">
-                      చందా (Amount)
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {filteredBills2026.map((bill, idx) => (
-                    <tr key={bill.billNo} className="hover:bg-emerald-50/40 transition-colors">
-                      <th scope="row" className="px-4 py-3 text-xs font-semibold text-stone-500">
-                        {idx + 1}
-                      </th>
-                      <td data-label="Donor" className="px-4 py-3 font-medium text-stone-900">
-                        <span>{bill.name}</span>
-                        <span className="ml-2 inline-flex items-center rounded-md bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-stone-600">
-                          Bill #{bill.billNo}
-                        </span>
-                        {bill.amount >= 10000 && (
-                          <span className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                            Major Donor
-                          </span>
-                        )}
-                      </td>
-                      <td
-                        data-label="Amount"
-                        className="px-4 py-3 text-right font-bold tabular-nums text-emerald-900"
-                      >
-                        {formatINR(bill.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredBills2026.length === 0 && (
-                    <tr>
-                      <td colSpan={3} className="px-4 py-10 text-center text-sm text-stone-500">
-                        No matching 2026 donors found for "{searchQuery}".
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <DonorList
+              items={filteredBills2026.map((b) => ({
+                id: b.billNo,
+                billNo: b.billNo,
+                name: b.name,
+                amount: b.amount,
+              }))}
+              caption="2026 Donations List from Bill 1751 to 1849"
+              emptyMessage={`No matching 2026 donors found for "${searchQuery}".`}
+              accent="emerald"
+            />
           </section>
         )}
 
@@ -683,61 +637,16 @@ export function App() {
               </span>
             </div>
 
-            <div
-              tabIndex={0}
-              role="region"
-              aria-labelledby="pamphlet-table-caption"
-              className="table-wrapper rounded-2xl border border-stone-200 bg-white shadow-sm"
-            >
-              <table className="responsive-table text-left text-sm">
-                <caption id="pamphlet-table-caption" className="sr-only">
-                  2025 Cash Donors List
-                </caption>
-                <thead className="bg-stone-100 text-xs font-bold uppercase tracking-wider text-stone-600">
-                  <tr>
-                    <th scope="col" className="border-b border-stone-200 px-4 py-3 w-20">
-                      #
-                    </th>
-                    <th scope="col" className="border-b border-stone-200 px-4 py-3">
-                      దాత పేరు (Donor Name)
-                    </th>
-                    <th scope="col" className="border-b border-stone-200 px-4 py-3 text-right w-36">
-                      చందా (Amount)
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {filteredDonors2025.map((donor, idx) => (
-                    <tr key={donor.id} className="hover:bg-amber-50/40 transition-colors">
-                      <th scope="row" className="px-4 py-3 text-xs font-semibold text-stone-500">
-                        {idx + 1}
-                      </th>
-                      <td data-label="Donor" className="px-4 py-3 font-medium text-stone-900">
-                        <span>{donor.name}</span>
-                        {donor.tier === 'major' && (
-                          <span className="ml-2 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                            Major Donor
-                          </span>
-                        )}
-                      </td>
-                      <td
-                        data-label="Amount"
-                        className="px-4 py-3 text-right font-bold tabular-nums text-emerald-900"
-                      >
-                        {formatINR(donor.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredDonors2025.length === 0 && (
-                    <tr>
-                      <td colSpan={3} className="px-4 py-10 text-center text-sm text-stone-500">
-                        No matching 2025 donors found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <DonorList
+              items={filteredDonors2025.map((d) => ({
+                id: d.id,
+                name: d.name,
+                amount: d.amount,
+              }))}
+              caption="2025 Cash Donors List"
+              emptyMessage="No matching 2025 donors found."
+              accent="amber"
+            />
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">

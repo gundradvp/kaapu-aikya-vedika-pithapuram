@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/components/kpicard.tsx","./src/data/donationsdata.ts","./src/utils/format.ts"],"version":"5.6.3"}
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/donorlist.tsx","./src/components/kpicard.tsx","./src/data/donationsdata.ts","./src/utils/format.ts"],"version":"5.6.3"}
