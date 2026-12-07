@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowUpDown,
   Award,
   Calendar,
+  ChevronDown,
   Download,
   FileText,
   Gift,
   IndianRupee,
   MapPin,
+  Menu,
   Phone,
   Printer,
   Receipt,
@@ -45,6 +47,16 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortField>('amount-desc');
   const [tierFilter, setTierFilter] = useState<'all' | 'major' | 'standard' | 'supporter'>('all');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -169,34 +181,71 @@ export function App() {
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#faf7f2] text-stone-900">
-      {/* Top Heritage Banner */}
+      {/* Top Heritage Banner with Hamburger + Year Dropdown */}
       <header className="sticky top-0 z-30 border-b border-emerald-900/15 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-800 text-white shadow-md">
         <div
-          className="mx-auto max-w-6xl px-4 py-3 sm:px-6"
-          style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))' }}
+          className="mx-auto max-w-6xl px-3 py-2.5 sm:px-6 sm:py-3"
+          style={{ paddingTop: 'max(0.625rem, env(safe-area-inset-top, 0px))' }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-300/30">
-                  Reg. No. {EVENT_INFO.regNo}
-                </span>
-                <span className="text-xs font-medium text-emerald-200">
-                  {EVENT_INFO.constituencyTe} • Pithapuram
-                </span>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open menu"
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-nav-drawer"
+                className="no-print sm:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white ring-1 ring-white/20 transition hover:bg-white/20"
+              >
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              </button>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-flex items-center rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200 ring-1 ring-amber-300/30">
+                    Reg. {EVENT_INFO.regNo}
+                  </span>
+                  <span className="truncate text-[11px] font-medium text-emerald-200">
+                    {EVENT_INFO.constituencyTe}
+                  </span>
+                </div>
+                <h1 className="mt-0.5 truncate text-base font-extrabold tracking-tight text-white sm:text-2xl">
+                  {EVENT_INFO.organizationTe}{' '}
+                  <span className="hidden sm:inline font-semibold text-emerald-200/90 text-base">
+                    ({EVENT_INFO.organizationEn})
+                  </span>
+                </h1>
               </div>
-              <h1 className="mt-1 text-lg font-extrabold tracking-tight text-white sm:text-2xl">
-                {EVENT_INFO.organizationTe}{' '}
-                <span className="font-semibold text-emerald-200/90 text-sm sm:text-base">
-                  ({EVENT_INFO.organizationEn})
-                </span>
-              </h1>
             </div>
 
-            <div className="no-print flex items-center gap-2">
+            <div className="no-print flex shrink-0 items-center gap-2">
+              {/* Year Dropdown */}
+              <div className="relative">
+                <select
+                  aria-label="Select Year"
+                  value={selectedYear}
+                  onChange={(e) => handleYearChange(e.target.value as YearView)}
+                  className="appearance-none rounded-xl bg-amber-400/20 py-2 pl-3 pr-8 text-xs font-extrabold text-amber-100 ring-1 ring-amber-300/40 transition hover:bg-amber-400/30 focus:outline-none focus:ring-2 focus:ring-amber-300 sm:text-sm"
+                >
+                  <option value="2026" className="text-stone-900">
+                    2026 (Current)
+                  </option>
+                  <option value="2025" className="text-stone-900">
+                    2025 (Report)
+                  </option>
+                  <option value="compare" className="text-stone-900">
+                    2025 vs 2026
+                  </option>
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-200"
+                  aria-hidden="true"
+                />
+              </div>
+
               <a
                 href={`tel:${EVENT_INFO.contactPhone}`}
-                className="touch-target inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+                className="touch-target hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
               >
                 <Phone className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                 <span>{EVENT_INFO.contactPhone}</span>
@@ -215,43 +264,209 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-6 sm:py-6">
-        {/* Year Switcher (2026 | 2025 | Compare) */}
-        <section aria-label="Select Year" className="no-print mb-4">
-          <div className="inline-flex w-full sm:w-auto rounded-2xl border border-stone-200 bg-white p-1 shadow-sm">
-            {(
-              [
-                { id: '2026', label: '2026', sub: 'Current Year Bills' },
-                { id: '2025', label: '2025', sub: 'Chandalu & Kharchulu' },
-                { id: 'compare', label: '2025 vs 2026', sub: 'Compare Both' },
-              ] as const
-            ).map((yr) => {
-              const active = selectedYear === yr.id;
-              return (
-                <button
-                  key={yr.id}
-                  type="button"
-                  onClick={() => handleYearChange(yr.id)}
-                  aria-pressed={active}
-                  className={`flex-1 sm:flex-initial rounded-xl px-4 py-2 text-center transition-all ${
-                    active
-                      ? 'bg-emerald-900 text-white shadow-sm'
-                      : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-                  }`}
-                >
-                  <span className="block text-sm font-extrabold leading-tight">{yr.label}</span>
-                  <span
-                    className={`block text-[10px] font-medium ${
-                      active ? 'text-emerald-200' : 'text-stone-500'
-                    }`}
+      {/* Mobile Hamburger Slide-Over Drawer */}
+      {mobileMenuOpen && (
+        <div className="no-print fixed inset-0 z-50 sm:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+          <div
+            className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <nav
+            id="mobile-nav-drawer"
+            className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl"
+            style={{
+              paddingTop: 'max(1rem, env(safe-area-inset-top, 0px))',
+              paddingBottom: 'max(1rem, env(safe-area-inset-bottom, 0px))',
+            }}
+          >
+            <div className="flex items-center justify-between border-b border-stone-200 px-4 pb-3">
+              <div>
+                <p className="text-sm font-extrabold text-emerald-950">{EVENT_INFO.organizationTe}</p>
+                <p className="text-[11px] font-medium text-stone-500">
+                  {EVENT_INFO.constituencyTe} • {selectedYear === 'compare' ? '2025 vs 2026' : selectedYear}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+              {/* Year Picker in Drawer */}
+              <div>
+                <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                  Select Year / View
+                </p>
+                <div className="mt-2 space-y-1">
+                  {(
+                    [
+                      { id: '2026', label: '2026 — Current Year', sub: 'Bills 1751–1849 & Event' },
+                      { id: '2025', label: '2025 — Annual Report', sub: 'Chandalu & Kharchulu' },
+                      { id: 'compare', label: '2025 vs 2026 Compare', sub: 'Cross-year donor lookup' },
+                    ] as const
+                  ).map((yr) => (
+                    <button
+                      key={yr.id}
+                      type="button"
+                      onClick={() => {
+                        handleYearChange(yr.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`w-full rounded-xl px-3 py-2.5 text-left transition ${
+                        selectedYear === yr.id
+                          ? 'bg-emerald-900 text-white'
+                          : 'text-stone-700 hover:bg-stone-100'
+                      }`}
+                    >
+                      <span className="block text-sm font-bold">{yr.label}</span>
+                      <span
+                        className={`block text-[11px] ${
+                          selectedYear === yr.id ? 'text-emerald-200' : 'text-stone-500'
+                        }`}
+                      >
+                        {yr.sub}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Sections for Selected Year */}
+              {selectedYear === '2026' && (
+                <div>
+                  <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                    2026 Sections
+                  </p>
+                  <div className="mt-2 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab2026('bills');
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${
+                        tab2026 === 'bills'
+                          ? 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200'
+                          : 'text-stone-700 hover:bg-stone-100'
+                      }`}
+                    >
+                      <span>2026 చందాల నివేదిక</span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-900">
+                        {BILL_DONATIONS_2026.length}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab2026('event');
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${
+                        tab2026 === 'event'
+                          ? 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200'
+                          : 'text-stone-700 hover:bg-stone-100'
+                      }`}
+                    >
+                      <span>2026 కార్యక్రమం & అతిథులు</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {selectedYear === '2025' && (
+                <div>
+                  <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                    2025 Sections
+                  </p>
+                  <div className="mt-2 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab2025('donors');
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${
+                        tab2025 === 'donors'
+                          ? 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200'
+                          : 'text-stone-700 hover:bg-stone-100'
+                      }`}
+                    >
+                      <span>2025 చందాల నివేదిక</span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-900">
+                        {PAMPHLET_CASH_DONORS.length}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab2025('expenses');
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${
+                        tab2025 === 'expenses'
+                          ? 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200'
+                          : 'text-stone-700 hover:bg-stone-100'
+                      }`}
+                    >
+                      <span>2025 ఖర్చులు (Expenses)</span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-900">
+                        {EXPENSES_LIST.length}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Quick Actions */}
+              <div>
+                <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                  Quick Actions
+                </p>
+                <div className="mt-2 space-y-1">
+                  {showToolbar && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleExportCSV();
+                        setMobileMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-100"
+                    >
+                      <Download className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                      <span>Export Current List (CSV)</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setTimeout(() => window.print(), 100);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-100"
                   >
-                    {yr.sub}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+                    <Printer className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                    <span>Export to PDF / Print</span>
+                  </button>
+                  <a
+                    href={`tel:${EVENT_INFO.contactPhone}`}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50"
+                  >
+                    <Phone className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                    <span>Call {EVENT_INFO.contactPhone}</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </nav>
+        </div>
+      )}
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-6 sm:py-6">
 
         {/* YEAR-SPECIFIC KPI SUMMARY */}
         {selectedYear === '2026' && (
