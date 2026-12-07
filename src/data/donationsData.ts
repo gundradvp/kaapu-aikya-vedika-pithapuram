@@ -127,7 +127,7 @@ export const DIGNITARIES: Dignitary[] = [
 // 2026 Bill-wise Ledger (Sheet1.pdf) — Bills 1751 to 1849
 export const BILL_DONATIONS_2026: BillDonation[] = [
   { billNo: 1751, name: 'గుండ్ర వెంకట రమణ గారు', amount: 10116 },
-  { billNo: 1752, name: 'లక్ష్మీస్ , డెంటల్ హాస్పిటల్', amount: 6000 },
+  { billNo: 1752, name: "లక్ష్మీ'స్ స్మైల్ లైన్ డెంటల్ క్లినిక్ & ఇంప్లాంట్ సెంటర్ (వెలగా శ్రీనివాస్)", amount: 6000 },
   { billNo: 1753, name: 'బి అశోక్ గారు', amount: 5116 },
   { billNo: 1754, name: 'బిరుసు సుబ్బారావు గారు & సన్స్', amount: 10500 },
   { billNo: 1755, name: 'దేవరపల్లి సూరన్న గారు & సన్స్', amount: 5000 },

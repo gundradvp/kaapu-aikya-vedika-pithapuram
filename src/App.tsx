@@ -9,12 +9,16 @@ import {
   FileText,
   Gift,
   IndianRupee,
+  Lock,
+  LogOut,
   MapPin,
   Menu,
   Phone,
   Printer,
   Receipt,
+  RotateCcw,
   Search,
+  ShieldCheck,
   Sparkles,
   TrendingDown,
   Users,
@@ -34,6 +38,16 @@ import {
 import { DonorList } from './components/DonorList';
 import { KpiCard } from './components/KpiCard';
 import { downloadCSV, formatINR } from './utils/format';
+import { matchesBilingualQuery } from './utils/teluguSearch';
+
+const ADMIN_PASSCODES = new Set(['kai2026', '9848161448']);
+const OVERRIDES_KEY = 'kai_name_overrides_v1';
+const ADMIN_SESSION_KEY = 'kai_admin_logged_in';
+
+interface NameOverrides {
+  bills2026: Record<number, string>;
+  donors2025: Record<number, string>;
+}
 
 type YearView = '2026' | '2025' | 'compare';
 type SubTab2026 = 'bills' | 'event';
@@ -48,6 +62,81 @@ export function App() {
   const [sortBy, setSortBy] = useState<SortField>('amount-desc');
   const [tierFilter, setTierFilter] = useState<'all' | 'major' | 'standard' | 'supporter'>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ADMIN_SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminPasscode, setAdminPasscode] = useState('');
+  const [adminError, setAdminError] = useState('');
+
+  const [nameOverrides, setNameOverrides] = useState<NameOverrides>(() => {
+    try {
+      const raw = localStorage.getItem(OVERRIDES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          bills2026: parsed.bills2026 || {},
+          donors2025: parsed.donors2025 || {},
+        };
+      }
+    } catch {}
+    return { bills2026: {}, donors2025: {} };
+  });
+
+  const saveOverrides = (next: NameOverrides) => {
+    setNameOverrides(next);
+    try {
+      localStorage.setItem(OVERRIDES_KEY, JSON.stringify(next));
+    } catch {}
+  };
+
+  const handleEdit2026Name = (billNo: string | number, newName: string) => {
+    saveOverrides({
+      ...nameOverrides,
+      bills2026: { ...nameOverrides.bills2026, [Number(billNo)]: newName },
+    });
+  };
+
+  const handleEdit2025Name = (id: string | number, newName: string) => {
+    saveOverrides({
+      ...nameOverrides,
+      donors2025: { ...nameOverrides.donors2025, [Number(id)]: newName },
+    });
+  };
+
+  const handleAdminLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (ADMIN_PASSCODES.has(adminPasscode.trim())) {
+      setIsAdmin(true);
+      try {
+        localStorage.setItem(ADMIN_SESSION_KEY, '1');
+      } catch {}
+      setAdminModalOpen(false);
+      setAdminPasscode('');
+      setAdminError('');
+    } else {
+      setAdminError('Incorrect passcode. Try kai2026 or 9848161448.');
+    }
+  };
+
+  const handleAdminLogout = () => {
+    setIsAdmin(false);
+    try {
+      localStorage.removeItem(ADMIN_SESSION_KEY);
+    } catch {}
+  };
+
+  const handleResetOverrides = () => {
+    saveOverrides({ bills2026: {}, donors2025: {} });
+  };
+
+  const overrideCount =
+    Object.keys(nameOverrides.bills2026).length + Object.keys(nameOverrides.donors2025).length;
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -70,15 +159,33 @@ export function App() {
     []
   );
 
+  const bills2026WithEdits = useMemo(
+    () =>
+      BILL_DONATIONS_2026.map((b) => ({
+        ...b,
+        name: nameOverrides.bills2026[b.billNo] ?? b.name,
+      })),
+    [nameOverrides.bills2026]
+  );
+
+  const donors2025WithEdits = useMemo(
+    () =>
+      PAMPHLET_CASH_DONORS.map((d) => ({
+        ...d,
+        name: nameOverrides.donors2025[d.id] ?? d.name,
+      })),
+    [nameOverrides.donors2025]
+  );
+
   const filteredBills2026 = useMemo(() => {
-    let list = BILL_DONATIONS_2026.filter((b) => {
+    let list = bills2026WithEdits.filter((b) => {
       const matchesTier =
         tierFilter === 'all' ||
         (tierFilter === 'major' && b.amount >= 10000) ||
         (tierFilter === 'standard' && b.amount >= 1000 && b.amount < 10000) ||
         (tierFilter === 'supporter' && b.amount < 1000);
       const matchesSearch =
-        b.name.toLowerCase().includes(normalizedQuery) ||
+        matchesBilingualQuery(b.name, normalizedQuery) ||
         String(b.billNo).includes(normalizedQuery) ||
         String(b.amount).includes(normalizedQuery);
       return matchesTier && matchesSearch;
@@ -89,7 +196,7 @@ export function App() {
     else if (sortBy === 'bill-asc') list = [...list].sort((a, b) => a.billNo - b.billNo);
     else if (sortBy === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'te'));
     return list;
-  }, [normalizedQuery, sortBy, tierFilter]);
+  }, [bills2026WithEdits, normalizedQuery, sortBy, tierFilter]);
 
   const filteredBillsSum2026 = useMemo(
     () => filteredBills2026.reduce((s, b) => s + b.amount, 0),
@@ -97,10 +204,10 @@ export function App() {
   );
 
   const filteredDonors2025 = useMemo(() => {
-    let list = PAMPHLET_CASH_DONORS.filter((d) => {
+    let list = donors2025WithEdits.filter((d) => {
       const matchesTier = tierFilter === 'all' || d.tier === tierFilter;
       const matchesSearch =
-        d.name.toLowerCase().includes(normalizedQuery) ||
+        matchesBilingualQuery(d.name, normalizedQuery) ||
         String(d.amount).includes(normalizedQuery);
       return matchesTier && matchesSearch;
     });
@@ -108,7 +215,7 @@ export function App() {
     else if (sortBy === 'amount-asc') list = [...list].sort((a, b) => a.amount - b.amount);
     else if (sortBy === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name, 'te'));
     return list;
-  }, [normalizedQuery, sortBy, tierFilter]);
+  }, [donors2025WithEdits, normalizedQuery, sortBy, tierFilter]);
 
   const filteredDonorsSum2025 = useMemo(
     () => filteredDonors2025.reduce((s, d) => s + d.amount, 0),
@@ -118,7 +225,7 @@ export function App() {
   const filteredExpenses2025 = useMemo(() => {
     let list = EXPENSES_LIST.filter(
       (e) =>
-        e.category.toLowerCase().includes(normalizedQuery) ||
+        matchesBilingualQuery(e.category, normalizedQuery) ||
         e.categoryEn.toLowerCase().includes(normalizedQuery) ||
         String(e.amount).includes(normalizedQuery)
     );
@@ -137,14 +244,14 @@ export function App() {
   const combinedMatches = useMemo(() => {
     if (!normalizedQuery) return { bills2026: [], donors2025: [] };
     return {
-      bills2026: BILL_DONATIONS_2026.filter(
-        (b) => b.name.toLowerCase().includes(normalizedQuery) || String(b.billNo).includes(normalizedQuery)
+      bills2026: bills2026WithEdits.filter(
+        (b) => matchesBilingualQuery(b.name, normalizedQuery) || String(b.billNo).includes(normalizedQuery)
       ),
-      donors2025: PAMPHLET_CASH_DONORS.filter((d) =>
-        d.name.toLowerCase().includes(normalizedQuery)
+      donors2025: donors2025WithEdits.filter((d) =>
+        matchesBilingualQuery(d.name, normalizedQuery)
       ),
     };
-  }, [normalizedQuery]);
+  }, [bills2026WithEdits, donors2025WithEdits, normalizedQuery]);
 
   const handleYearChange = (year: YearView) => {
     setSelectedYear(year);
@@ -250,6 +357,28 @@ export function App() {
                 <Phone className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                 <span>{EVENT_INFO.contactPhone}</span>
               </a>
+              <button
+                type="button"
+                onClick={() => (isAdmin ? handleAdminLogout() : setAdminModalOpen(true))}
+                aria-label={isAdmin ? 'Admin logged in, click to logout' : 'Admin login'}
+                className={`touch-target hidden sm:inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ring-1 transition ${
+                  isAdmin
+                    ? 'bg-amber-400/25 text-amber-100 ring-amber-300/50 hover:bg-amber-400/35'
+                    : 'bg-white/10 text-white ring-white/20 hover:bg-white/20'
+                }`}
+              >
+                {isAdmin ? (
+                  <>
+                    <ShieldCheck className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                    <span>Admin</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Admin</span>
+                  </>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -459,6 +588,27 @@ export function App() {
                     <Phone className="h-4 w-4 text-amber-600" aria-hidden="true" />
                     <span>Call {EVENT_INFO.contactPhone}</span>
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      if (isAdmin) handleAdminLogout();
+                      else setAdminModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-100"
+                  >
+                    {isAdmin ? (
+                      <>
+                        <LogOut className="h-4 w-4 text-rose-600" aria-hidden="true" />
+                        <span>Logout Admin Mode</span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                        <span>Admin Login (Edit Names)</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
             </div>
@@ -652,9 +802,9 @@ export function App() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   selectedYear === '2026'
-                    ? 'పేరు, బిల్ నెం. లేదా మొత్తం వెతకండి (Search 2026 bill, name, amount)...'
+                    ? 'తెలుగు లేదా English లో వెతకండి (e.g. burra, velaga, 1752)...'
                     : tab2025 === 'donors'
-                      ? 'దాత పేరు లేదా మొత్తం వెతకండి (Search 2025 donor or amount)...'
+                      ? 'తెలుగు లేదా English లో వెతకండి (e.g. anubabu, srinivas)...'
                       : 'ఖర్చు వివరం వెతకండి (Search 2025 expense item)...'
                 }
                 aria-label="Search records"
@@ -774,6 +924,8 @@ export function App() {
               caption="2026 Donations List from Bill 1751 to 1849"
               emptyMessage={`No matching 2026 donors found for "${searchQuery}".`}
               accent="emerald"
+              isAdmin={isAdmin}
+              onEditName={handleEdit2026Name}
             />
           </section>
         )}
@@ -871,6 +1023,8 @@ export function App() {
               caption="2025 Cash Donors List"
               emptyMessage="No matching 2025 donors found."
               accent="amber"
+              isAdmin={isAdmin}
+              onEditName={handleEdit2025Name}
             />
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -1121,6 +1275,103 @@ export function App() {
           </section>
         )}
       </main>
+
+      {/* Admin Banner when logged in */}
+      {isAdmin && (
+        <div className="no-print mx-auto w-full max-w-6xl px-3 pt-3 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
+            <div className="flex items-center gap-2 font-semibold">
+              <ShieldCheck className="h-4 w-4 text-amber-700" aria-hidden="true" />
+              <span>Admin Mode Active — Tap Edit (✏️) on any donor to update their name.</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {overrideCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetOverrides}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>Reset {overrideCount} Edit(s)</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleAdminLogout}
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-800 px-2.5 py-1 font-semibold text-white hover:bg-amber-900"
+              >
+                <LogOut className="h-3 w-3" aria-hidden="true" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Login Modal */}
+      {adminModalOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-stone-950/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAdminModalOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Lock className="h-5 w-5 text-emerald-800" aria-hidden="true" />
+                <h2 id="admin-modal-title" className="text-base font-extrabold text-stone-900">
+                  Admin Login
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminModalOpen(false)}
+                aria-label="Close login modal"
+                className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <p className="mt-1.5 text-xs text-stone-600">
+              Enter the committee passcode to edit donor names in 2025 &amp; 2026 lists.
+            </p>
+            <form onSubmit={handleAdminLogin} className="mt-4 space-y-3">
+              <input
+                type="password"
+                value={adminPasscode}
+                onChange={(e) => {
+                  setAdminPasscode(e.target.value);
+                  setAdminError('');
+                }}
+                placeholder="Enter passcode..."
+                aria-label="Admin passcode"
+                autoFocus
+                className="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm text-stone-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+              />
+              {adminError && <p className="text-xs font-semibold text-rose-700">{adminError}</p>}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAdminModalOpen(false)}
+                  className="rounded-xl border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+                >
+                  Unlock Edit Mode
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <footer
         className="border-t border-stone-200 bg-white px-4 py-4 text-center text-xs text-stone-500"

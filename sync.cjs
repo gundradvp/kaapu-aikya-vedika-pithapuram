@@ -22,6 +22,7 @@ const filesToSync = [
   'src/components/KpiCard.tsx',
   'src/data/donationsData.ts',
   'src/utils/format.ts',
+  'src/utils/teluguSearch.ts',
 ];
 
 function fetchWithHttps(url, maxRedirects = 5) {
